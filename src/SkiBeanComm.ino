@@ -14,7 +14,7 @@
 // -----------------------------------------------------------------------------
 // Current Sketch and Release Version
 // -----------------------------------------------------------------------------
-#define FW_VERSION "v1.2.4-v3.6Fix"
+#define FW_VERSION "v1.3.0"
 String firmWareVersion = String(FW_VERSION);
 String sketchName = String(__FILE__).substring(String(__FILE__).lastIndexOf('/') + 1);
 
