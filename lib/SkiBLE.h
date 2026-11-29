@@ -17,6 +17,7 @@
 #include <queue>    // for std::queue
 #include <string>   // for std::string
 #include "SkiPIDConfig.h"
+#include "SkiCMD.h"
 
 // -----------------------------------------------------------------------------
 // NimBLE UUIDs for Hibean roaster Control writes and notifies
@@ -45,6 +46,7 @@ extern String sketchName;
 extern std::queue<String> messageQueue;
 extern PID myPID;
 extern PIDConfig myPIDConfig;
+extern void shutdown(void);
 
 // -----------------------------------------------------------------------------
 // NimBLE Server Callbacks
@@ -62,7 +64,8 @@ class MyServerCallbacks : public NimBLEServerCallbacks {
   }
   void onDisconnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo, int reason) override {
     deviceConnected = false;
-    ESP_LOGI("SkiBLE", "Client disconnected. Restarting advertising...");
+    ESP_LOGI("SkiBLE", "Client disconnected. Shutdown and restart advertising...");
+    shutdown();
     pServer->getAdvertising()->start();
   }
 };

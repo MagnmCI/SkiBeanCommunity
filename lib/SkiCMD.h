@@ -153,15 +153,9 @@ void sendRoasterMessageContinuous() {
     uint8_t snapshot[CONTROLLER_LENGTH];
     memcpy(snapshot, sendBuffer, CONTROLLER_LENGTH);
 
-    // Enforce v3.6 AC TRIAC mode lock and anti-dry-burn safety interlocks
+    // Enforce v3.6 AC TRIAC mode lock
     if (snapshot[VENT_BYTE] > 0 || snapshot[HEAT_BYTE] > 0) {
         snapshot[FILTER_BYTE] = 4; // Byte 1 must be 0x04 when heating or venting
-        if (snapshot[HEAT_BYTE] > 0) {
-            snapshot[DRUM_BYTE] = 100; // Enforce 100% drum rotation when heater is active
-            if (snapshot[VENT_BYTE] < 50) {
-                snapshot[VENT_BYTE] = 50; // Maintain at least 50% exhaust airflow when heating
-            }
-        }
     } else {
         snapshot[FILTER_BYTE] = 0; // Standby or cooling-only mode requires Byte 1 = 0x00
     }
