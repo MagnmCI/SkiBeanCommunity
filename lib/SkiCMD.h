@@ -1,11 +1,22 @@
 /*
- * SkiBeanCommunity - v3.6 RMT Hardware Continuous Stream Edition
- * Modified with Bear's v3.6 Motherboard Fix Logic for ESP32-S3-Zero
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+// -----------------------------------------------------------------------------
+// All HiBean commands TO roaster
+// -----------------------------------------------------------------------------
 #pragma once
-
-#include <Arduino.h>
 #include "PID_v1.h"
 #include "SkiPIDConfig.h"
 
@@ -29,11 +40,11 @@ void notifyNimBLEClient(const String& message);
 // -----------------------------------------------------------------------------
 // Timing Constants (Skywalker v3.6 standard hardware pulse timings)
 // -----------------------------------------------------------------------------
-const int PULSE_ONE        = 1500;
-const int PULSE_ZERO       = 650;
-const int POST_PULSE_DELAY = 750;
-const int START_PULSE      = 7500;
-const int START_DELAY      = 3800;
+const int PULSE_ONE       = 1200;
+const int PULSE_ZERO      = 650;
+const int POST_PULSE_DELAY= 750;
+const int START_PULSE     = 7500;
+const int START_DELAY     = 3800;
 
 // -----------------------------------------------------------------------------
 // Allocate buffers & RMT Hardware Resources
@@ -41,6 +52,9 @@ const int START_DELAY      = 3800;
 const int CONTROLLER_LENGTH = 6;   // 6 bytes sent to roaster
 uint8_t sendBuffer[CONTROLLER_LENGTH];
 
+// -----------------------------------------------------------------------------
+// Control Byte Indices
+// -----------------------------------------------------------------------------
 enum ControlBytes {
     VENT_BYTE   = 0,
     FILTER_BYTE = 1,
@@ -56,7 +70,8 @@ static rmt_encoder_handle_t copy_encoder = NULL;
 static rmt_symbol_word_t tx_symbols[1 + CONTROLLER_LENGTH * 8];
 
 // -----------------------------------------------------------------------------
-// Command Strings
+// Command Strings(why declared if not used?)
+// https://github.com/greencardigan/TC4-shield/blob/master/applications/Artisan/aArtisan/trunk/src/aArtisan/commands.txt
 // -----------------------------------------------------------------------------
 const String CMD_READ         = "READ";
 const String CMD_HEAT         = "OT1";
@@ -222,11 +237,11 @@ void handleCHAN() {
 
 void handleOT1(uint8_t value) {
     if (myPID.GetMode() == MANUAL) {
-        manualHeatLevel = constrain(value, 0, 100);
-        handleHEAT(manualHeatLevel);
+      manualHeatLevel = constrain(value, 0, 100); // Set manual heat level
+      handleHEAT(manualHeatLevel); // Apply the new setting
     } else if (myPID.GetMode() == AUTOMATIC) {
-        myPIDConfig.setMaxPower(constrain(value, 0, 100));
-        myPIDConfig.apply(myPID);
+      myPIDConfig.setMaxPower(constrain(value, 0, 100));
+      myPIDConfig.apply(myPID);
     }
 }
 
@@ -251,7 +266,7 @@ void handleVENT(uint8_t value) {
         if (value == 0) {
             handleFILTER(value);
         } else {
-            handleFILTER((int) round(4 - ((value - 1) * 4 / 100.0)));
+            handleFILTER((int) round(4-((value-1)*4/100))); //convert 0-100 to inverted 4-1
         }
     }
     lastEventTime = micros();
@@ -267,8 +282,8 @@ void handleDRUM(uint8_t value) {
 }
 
 void handleFILTER(uint8_t value) {
-    if (value <= 4) {
-        setValue(&sendBuffer[FILTER_BYTE], value);
+    if (value <= 4 ) {
+        setValue(&sendBuffer[FILTER_BYTE], value); //0 off; 1 fastest -> 4 slowest
     }
     lastEventTime = micros();
 }
@@ -288,9 +303,11 @@ void eStop() {
     handleCOOL(100);
 }
 
+//PID hControls///
+//adjusting the heating power based on PID temperature control
 void handlePIDControl() {
     if (myPID.GetMode() == AUTOMATIC) {
-        pInput = temp;
+        pInput = temp; // give current temperature as input to pid model
         myPID.Compute();
         int roundedHeat = std::round(pOutput / 5.0) * 5;
         if (sendBuffer[HEAT_BYTE] != roundedHeat) {
@@ -305,12 +322,12 @@ void handlePIDControl() {
 
 void setPIDMode(bool usePID) {
     if (usePID) {
-        myPID.SetMode(AUTOMATIC);
+        myPID.SetMode(AUTOMATIC); // Enable PID
         ESP_LOGI("SkiCMD", "PID mode set to AUTOMATIC");
     } else {
-        myPID.SetMode(MANUAL);
-        manualHeatLevel = 0;
-        handleHEAT(manualHeatLevel);
+        myPID.SetMode(MANUAL); // Disable PID
+        manualHeatLevel = 0;  // Set heat to 0% for safety
+        handleHEAT(manualHeatLevel); // Apply the change immediately
         ESP_LOGI("SkiCMD", "PID mode set to MANUAL");
     }
 }
@@ -318,12 +335,12 @@ void setPIDMode(bool usePID) {
 void parseAndExecuteCommands(String input) {
     input.trim();
     input.toUpperCase();
-
+ 
     int split1 = input.indexOf(';');
     String command = "";
     String param = "";
     String subcommand = "";
-
+    
     if (split1 >= 0) {
         command = input.substring(0, split1);
         String remainder = input.substring(split1 + 1);
@@ -341,62 +358,70 @@ void parseAndExecuteCommands(String input) {
 
     if (command == "PID") {
         if (param == "ON") {
-            setPIDMode(true);
+            setPIDMode(true);  // Enable PID control
         } else if (param == "OFF") {
-            setPIDMode(false);
+            setPIDMode(false); // Disable PID control
         } else if (subcommand == "SV") {
             double newSetpoint = param.toDouble();
-            if (newSetpoint > 0 && newSetpoint <= 300) {
+            if (newSetpoint > 0 && newSetpoint <= 300) {  // Example range check
                 pSetpoint = newSetpoint;
                 ESP_LOGI("SkiCMD", "New Setpoint: %f", pSetpoint);
             }
         } else if (subcommand == "T") {
-            double pidTune[3];
+            double pidTune[3]; //pp.p;ii.i;dd.d
             int paramCount = 0;
-            while (param.length() > 0) {
+            while(param.length() > 0) {
                 int index = param.indexOf(';');
-                if (index == -1) {
-                    pidTune[paramCount++] = param.toDouble();
+                if (index == -1) { // No delim found
+                    pidTune[paramCount++] = param.toDouble(); //remaining string
                     break;
                 } else {
-                    pidTune[paramCount++] = param.substring(0, index).toDouble();
-                    param = param.substring(index + 1);
+                    pidTune[paramCount++] = param.substring(0, index).toDouble(); //grab first
+                    param = param.substring(index+1); //trim string
                 }
             }
             myPIDConfig.setKp(pidTune[0]);
             myPIDConfig.setKi(pidTune[1]);
             myPIDConfig.setKd(pidTune[2]);
-            myPIDConfig.apply(myPID);
+            myPIDConfig.apply(myPID); // apply the pid params to running config
         } else if (subcommand == "PM") {
+            ESP_LOGI("SkiCMD", "Setting PMode to: %s", param);
             if (param == "M") {
-                myPIDConfig.setPMode(P_ON_M);
+              myPIDConfig.setPMode(P_ON_M);
+              myPIDConfig.apply(myPID); // apply the pid params to running config
             } else {
-                myPIDConfig.setPMode(P_ON_E);
+              myPIDConfig.setPMode(P_ON_E);
+              myPIDConfig.apply(myPID); // apply the pid params to running config
             }
-            myPIDConfig.apply(myPID);
         } else if (subcommand == "CT") {
+            ESP_LOGI("SkiCMD", "Setting Cycle Time to: %i", param.toInt());
             myPIDConfig.setSampleTime(param.toInt());
             myPIDConfig.apply(myPID);
         }
-    } else if (command == "OT1") {
-        handleOT1(param.toInt());
+    } else if (command == "OT1") {  
+        ESP_LOGI("SkiCMD", "Setting OT1: %i", param.toInt());
+        handleOT1(param.toInt());  // Manual heater control (only in MANUAL mode)
     } else if (command == "READ") {
         handleREAD();
-    } else if (command == "OT2") {
-        handleVENT(param.toInt());
-    } else if (command == "OFF") {
-        shutdown();
-    } else if (command == "ESTOP") {
-        eStop();
-    } else if (command == "DRUM") {
-        handleDRUM(param.toInt());
-    } else if (command == "FILTER") {
-        handleFILTER(param.toInt());
-    } else if (command == "COOL") {
-        handleCOOL(param.toInt());
-    } else if (command == "CHAN") {
-        handleCHAN();
-    } else if (command == "UNITS") {
-        if (split1 >= 0) CorF = input.charAt(split1 + 1);
+    } else if (command == "OT2") { 
+        ESP_LOGI("SkiCMD", "Setting OT2: %i", param.toInt()); 
+        handleVENT(param.toInt());  // Set fan duty
+    } else if (command == "OFF") {  
+        shutdown();  // Shut down system
+    } else if (command == "ESTOP") {  
+        eStop();  // Emergency stop (heater = 0, vent = 100)
+    } else if (command == "DRUM") {  
+        ESP_LOGI("SkiCMD", "Setting Drum: %i", param.toInt()); 
+        handleDRUM(param.toInt());  // Start/stop the drum
+    } else if (command == "FILTER") { 
+        ESP_LOGI("SkiCMD", "Setting Filter: %i", param.toInt());
+        handleFILTER(param.toInt());  // Turn on/off filter fan
+    } else if (command == "COOL") {  
+        ESP_LOGI("SkiCMD", "Setting Cool: %i", param.toInt());  
+        handleCOOL(param.toInt());  // Cool the beans
+    } else if (command == "CHAN") {  
+        handleCHAN();  // Handle TC4 init message
+    } else if (command == "UNITS") {  
+        if (split1 >= 0) CorF = input.charAt(split1 + 1);  // Set temperature units
     }
 }
