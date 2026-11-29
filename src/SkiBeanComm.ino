@@ -1,21 +1,7 @@
 /*
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
-/***************************************************
  * HiBean ESP32 BLE Roaster Control
- ***************************************************/
+ * v3.6 Motherboard Fixed Edition by Bear
+ */
 
 #include <Arduino.h>
 #include <PID_v1.h>
@@ -26,17 +12,17 @@
 #include "../lib/SkiParser.h"
 
 // -----------------------------------------------------------------------------
-// Current Sketch and Release Version (for BLE device info)
+// Current Sketch and Release Version
 // -----------------------------------------------------------------------------
-#define FW_VERSION "v1.2.4"
+#define FW_VERSION "v1.2.4-v3.6Fix"
 String firmWareVersion = String(FW_VERSION);
-String sketchName = String(__FILE__).substring(String(__FILE__).lastIndexOf('/')+1);
+String sketchName = String(__FILE__).substring(String(__FILE__).lastIndexOf('/') + 1);
 
 // -----------------------------------------------------------------------------
 // Global Bean Temperature Variable
 // -----------------------------------------------------------------------------
-double temp          = 0.0; // temperature
-char CorF = 'C';            // default units
+double temp = 0.0;
+char CorF = 'C';
 
 // -----------------------------------------------------------------------------
 // Instantiate Parser for read messages from roaster
@@ -46,43 +32,43 @@ SkyRoasterParser roaster;
 // -----------------------------------------------------------------------------
 // Track BLE writes from HiBean
 // -----------------------------------------------------------------------------
-std::queue<String> messageQueue;  // Holds commands written by Hibean to us
+std::queue<String> messageQueue;
 
 // -----------------------------------------------------------------------------
 // Setup PID and Config interface
 // -----------------------------------------------------------------------------
 double pInput, pOutput;
-double pSetpoint = 0.0; // Desired temperature (adjustable on the fly)
+double pSetpoint = 0.0;
 int manualHeatLevel = 50;
 
 PIDConfig myPIDConfig;
 PID myPID(&pInput, &pOutput, &pSetpoint,
-        myPIDConfig.getKp(), myPIDConfig.getKi(), myPIDConfig.getKd(),
-        myPIDConfig.getPMode(), DIRECT);  //pid instance with our default values
+          myPIDConfig.getKp(), myPIDConfig.getKi(), myPIDConfig.getKd(),
+          myPIDConfig.getPMode(), DIRECT);
 
 void setup() {
     Serial.begin(115200);
-    ESP_LOGI("setup", "Starting HiBean ESP32 BLE Roaster Control.");
-    delay(3000); //let fw upload finish before we take over hwcdc serial tx/rx
+    ESP_LOGI("setup", "Starting HiBean ESP32 BLE Roaster Control (v3.6 Fixed).");
+    delay(1000);
 
-    // set pinmode on tx for commands to roaster, take it high
-    pinMode(TX_PIN, OUTPUT);
-    digitalWrite(TX_PIN, HIGH);
+    // Reset TX pin and initialize RMT hardware transmitter
+    gpio_reset_pin((gpio_num_t)TX_PIN);
+    setupRMT_TX();
 
-    // start parser on rx pin for bean temp readings from roaster
+    // Start interrupt-driven temperature pulse parser on RX_PIN
     roaster.begin(RX_PIN);
 
-    // Start BLE
+    // Launch dedicated continuous TX background task on Core 0 (priority 5)
+    xTaskCreatePinnedToCore(roasterTxTask, "RoasterTX", 4096, NULL, 5, NULL, 0);
+
+    // Start BLE service
     initBLE();
 
-    // Set PID to start in MANUAL mode
+    // Initialize PID controller
     myPID.SetMode(MANUAL);
-
-    // clamp output limits to 0-100(% heat), set sample interval 
-    myPID.SetOutputLimits(0.0,myPIDConfig.getMaxPower());
+    myPID.SetOutputLimits(0.0, myPIDConfig.getMaxPower());
     myPID.SetSampleTime(myPIDConfig.getSampleTime());
 
-    // Ensure heat starts at 0% for safety
     manualHeatLevel = 0;
     handleHEAT(manualHeatLevel);
 
@@ -90,31 +76,36 @@ void setup() {
 }
 
 void loop() {
-    // roaster shut down, clear our buffers   
-    if (itsbeentoolong()) { shutdown(); }
+    // Safety shutdown on communication timeout
+    if (itsbeentoolong()) { 
+        shutdown(); 
+    }
 
-    // roaster message found, go get it, validate and update temp
-    if(roaster.msgAvailable()) {
+    // Read and validate incoming temperature frames from the roaster
+    if (roaster.msgAvailable()) {
         uint8_t msg[7];
         roaster.getMessage(msg);
 
-        if(roaster.validate(msg)) {
+        if (roaster.validate(msg)) {
             temp = roaster.getTemperature(msg);
         } else {
-            ESP_LOGI("loop", "Checksum failed!");
+            ESP_LOGV("loop", "Checksum failed!");
         }
     }
 
-    // process incoming ble commands from HiBean, could be read or write
+    // Process incoming BLE commands from HiBean
     while (!messageQueue.empty()) {
-        String msg = messageQueue.front(); //grab the first one
-        messageQueue.pop(); //remove it from the queue
-        parseAndExecuteCommands(msg);  // process the command it
+        String msg = messageQueue.front();
+        messageQueue.pop();
+        parseAndExecuteCommands(msg);
     }
 
-    // Ensure PID or manual heat control is handled
+    // Update PID or manual heat target (non-blocking; updates sendBuffer only)
     handlePIDControl();
     
-    // update the led so user knows we're running
+    // Update status LED
     handleLED();
+
+    // Yield CPU time slice to FreeRTOS scheduler
+    vTaskDelay(pdMS_TO_TICKS(1));
 }
