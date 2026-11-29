@@ -128,6 +128,15 @@ void setupRMT_TX() {
         .resolution_hz = RMT_RESOLUTION_HZ,
         .mem_block_symbols = 64,
         .trans_queue_depth = 4,
+        .intr_priority = 0,
+        .flags = {
+            .invert_out = false,
+            .with_dma = false,
+            .io_loop_back = false,
+            .io_od_mode = false,
+            .allow_pd = false,
+            .init_level = false
+        }
     };
     ESP_ERROR_CHECK(rmt_new_tx_channel(&tx_config, &tx_channel));
 
@@ -187,8 +196,11 @@ void sendRoasterMessageContinuous() {
     }
 
     rmt_transmit_config_t tx_conf = {
-        .loop_count = 0,
-        .flags = { .eot_level = 1 }
+    .loop_count = 0,
+    .flags = {
+        .eot_level = 1,
+        .queue_nonblocking = false
+        }
     };
 
     if (rmt_transmit(tx_channel, copy_encoder, tx_symbols,
