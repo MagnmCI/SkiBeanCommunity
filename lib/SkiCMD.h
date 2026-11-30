@@ -40,7 +40,7 @@ void notifyNimBLEClient(const String& message);
 // -----------------------------------------------------------------------------
 // Timing Constants (Skywalker v3.6 standard hardware pulse timings)
 // -----------------------------------------------------------------------------
-const int PULSE_ONE       = 1200;
+const int PULSE_ONE       = 1500;
 const int PULSE_ZERO      = 650;
 const int POST_PULSE_DELAY= 750;
 const int START_PULSE     = 7500;
@@ -112,7 +112,12 @@ bool itsbeentoolong() {
     return (duration > LAST_EVENT_TIMEOUT);
 }
 
-void shutdown() {
+void shutdown() {   
+    if (myPID.GetMode() == AUTOMATIC) {
+        myPID.SetMode(MANUAL);   // Exit PID mode so heater stays off
+    }
+    manualHeatLevel = 0;         // Prevent handlePIDControl() from restoring previous manual heat
+
     for (int i = 0; i < CONTROLLER_LENGTH; i++) {
         sendBuffer[i] = 0;
     }
@@ -150,7 +155,7 @@ void setupRMT_TX() {
             .io_loop_back = false,
             .io_od_mode = false,
             .allow_pd = false,
-            .init_level = false
+            .init_level = true
         }
     };
     ESP_ERROR_CHECK(rmt_new_tx_channel(&tx_config, &tx_channel));
@@ -218,12 +223,12 @@ void sendRoasterMessageContinuous() {
     }
 }
 
-// Dedicated Core 0 background TX task: eliminates inter-packet gaps (~2ms interval)
+// Dedicated Core 0 background TX task: eliminates inter-packet gaps (~20ms interval)
 void roasterTxTask(void *pvParameters) {
     vTaskDelay(pdMS_TO_TICKS(1000)); // Initial delay for power rail stabilization
     for (;;) {
         sendRoasterMessageContinuous();
-        vTaskDelay(pdMS_TO_TICKS(2));   // Keep gap minimal (~2ms) to prevent TRIAC/PWM starvation
+        vTaskDelay(pdMS_TO_TICKS(20));   // Keep gap minimal (~20ms) to prevent TRIAC/PWM starvation
     }
 }
 
