@@ -20,6 +20,8 @@
 
 #include <Arduino.h>
 #include <PID_v1.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "../lib/SkiBLE.h"
 #include "../lib/SkiLED.h"
 #include "../lib/SkiCMD.h"
@@ -47,7 +49,7 @@ SkyRoasterParser roaster;
 // -----------------------------------------------------------------------------
 // Track BLE writes from HiBean
 // -----------------------------------------------------------------------------
-std::queue<String> messageQueue;  // Holds commands written by Hibean to us
+QueueHandle_t commandQueue; // Holds commands written by Hibean to us
 
 // -----------------------------------------------------------------------------
 // Setup PID and Config interface
@@ -75,6 +77,13 @@ void setup() {
 
     // Launch dedicated continuous TX background task on Core 0 (priority 5)
     xTaskCreatePinnedToCore(roasterTxTask, "RoasterTX", 4096, NULL, 5, NULL, 0);
+
+    // Setup our commandQueue
+    commandQueue = xQueueCreate(
+        COMMAND_QUEUE_SIZE,
+        COMMAND_LENGTH
+    );
+    configASSERT(commandQueue != nullptr);
 
     // Start BLE service
     initBLE();
@@ -112,10 +121,9 @@ void loop() {
     }
 
     // Process incoming BLE commands from HiBean
-    while (!messageQueue.empty()) {
-        String msg = messageQueue.front(); //grab the first one
-        messageQueue.pop(); //remove it from the queue
-        parseAndExecuteCommands(msg);  // process the command it
+    char msg[COMMAND_LENGTH];
+    while (xQueueReceive(commandQueue, msg, 0) == pdTRUE) {
+        parseAndExecuteCommands(String(msg));
     }
 
     // Update PID or manual heat target (non-blocking; updates sendBuffer only)

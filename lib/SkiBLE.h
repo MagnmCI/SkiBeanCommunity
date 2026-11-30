@@ -14,7 +14,6 @@
  */
 
 #include <NimBLEDevice.h>
-#include <queue>    // for std::queue
 #include <string>   // for std::string
 #include "SkiPIDConfig.h"
 #include "SkiCMD.h"
@@ -43,7 +42,9 @@ NimBLECharacteristic* pTxCharacteristic = nullptr;
 bool deviceConnected = false;
 extern String firmWareVersion;
 extern String sketchName;
-extern std::queue<String> messageQueue;
+extern QueueHandle_t commandQueue;
+constexpr size_t COMMAND_LENGTH = 64;
+constexpr size_t COMMAND_QUEUE_SIZE = 20;
 extern PID myPID;
 extern PIDConfig myPIDConfig;
 extern void shutdown(void);
@@ -74,14 +75,32 @@ class MyServerCallbacks : public NimBLEServerCallbacks {
 // NimBLE Characteristic Callbacks
 // -----------------------------------------------------------------------------
 class RoasterCallbacks : public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
+  void onWrite(NimBLECharacteristic* pCharacteristic,
+               NimBLEConnInfo& connInfo) override {
+
     String rxValue = String(pCharacteristic->getValue().c_str());
-    rxValue.remove(rxValue.lastIndexOf("\n")); //remove trailing newlines
+
+    // Remove trailing CR/LF characters
+    while (rxValue.length() > 0 &&
+           (rxValue.endsWith("\n") || rxValue.endsWith("\r"))) {
+      rxValue.remove(rxValue.length() - 1);
+    }
 
     if (rxValue.length() > 0) {
-      String input = String(rxValue.c_str());
-      ESP_LOGV("SkiBLE", "Write Received: %s", input);
-      messageQueue.push(rxValue);    }
+      if (rxValue.length() >= COMMAND_LENGTH) {
+        ESP_LOGW("SkiBLE", "BLE command too long: %d", rxValue.length());
+        return;
+      }
+
+      char command[COMMAND_LENGTH] = {};
+      memcpy(command, rxValue.c_str(), rxValue.length());
+
+      ESP_LOGV("SkiBLE", "Write Received: %s", command);
+
+      if (xQueueSend(commandQueue, command, 0) != pdTRUE) {
+        ESP_LOGW("SkiBLE", "Command queue full; command dropped: %s", command);
+      }
+    }
   }
 };
 
