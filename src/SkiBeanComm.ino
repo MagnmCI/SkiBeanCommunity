@@ -13,12 +13,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/***************************************************
+/****************************************************************
  * HiBean ESP32 BLE Roaster Control
- ***************************************************/
+ * v3.6 Motherboard Fixed Edition by Bear - implement RMT for TX
+ ***************************************************************/
 
 #include <Arduino.h>
 #include <PID_v1.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "../lib/SkiBLE.h"
 #include "../lib/SkiLED.h"
 #include "../lib/SkiCMD.h"
@@ -33,7 +36,7 @@ CT1780Async CT1780sensor(CT1780_PIN);
 // -----------------------------------------------------------------------------
 // Current Sketch and Release Version (for BLE device info)
 // -----------------------------------------------------------------------------
-#define FW_VERSION "v1.2.4"
+#define FW_VERSION "v1.3.0"
 String firmWareVersion = String(FW_VERSION);
 String sketchName = String(__FILE__).substring(String(__FILE__).lastIndexOf('/')+1);
 
@@ -51,7 +54,7 @@ SkyRoasterParser roaster;
 // -----------------------------------------------------------------------------
 // Track BLE writes from HiBean
 // -----------------------------------------------------------------------------
-std::queue<String> messageQueue;  // Holds commands written by Hibean to us
+QueueHandle_t commandQueue; // Holds commands written by Hibean to us
 
 // -----------------------------------------------------------------------------
 // Setup PID and Config interface
@@ -66,19 +69,32 @@ PID myPID(&pInput, &pOutput, &pSetpoint,
         myPIDConfig.getPMode(), DIRECT);  //pid instance with our default values
 
 void setup() {
-    esp_log_level_set("*", ESP_LOG_INFO);
     Serial.begin(115200);
-    ESP_LOGI("setup", "Starting HiBean ESP32 BLE Roaster Control.");
-    delay(3000); //let fw upload finish before we take over hwcdc serial tx/rx
+    ESP_LOGI("setup", "Starting HiBean ESP32 BLE Roaster Control (v3.6 Fixed).");
+    delay(1000);
 
-    // set pinmode on tx for commands to roaster, take it high
-    pinMode(TX_PIN, OUTPUT);
-    digitalWrite(TX_PIN, HIGH);
+    // Allocate rgbLED rmt channel before we ask for one
+    rgbLedWrite(RGB_BUILTIN, 0, 0, 0); 
 
-    // start parser on rx pin for bean temp readings from roaster
+    // Reset TX pin and initialize RMT hardware transmitter
+    gpio_reset_pin((gpio_num_t)TX_PIN);
+    setupRMT_TX();
+
+    // Start interrupt-driven temperature pulse parser on RX_PIN
     roaster.begin(RX_PIN);
 
-    // Start BLE
+    // Launch dedicated continuous TX background task
+    xTaskCreate(roasterTxTask, "RoasterTX", 4096, NULL, 5, NULL);
+    ESP_LOGI("RMT", "Running on core %d", xPortGetCoreID());
+
+    // Setup our commandQueue
+    commandQueue = xQueueCreate(
+        COMMAND_QUEUE_SIZE,
+        COMMAND_LENGTH
+    );
+    configASSERT(commandQueue != nullptr);
+
+    // Start BLE service
     initBLE();
 
     // Set PID to start in MANUAL mode
@@ -96,11 +112,13 @@ void setup() {
 }
 
 void loop() {
-    // roaster shut down, clear our buffers   
-    if (itsbeentoolong()) { shutdown(); }
+    // Safety shutdown on communication timeout
+    if (itsbeentoolong()) { 
+        shutdown(); 
+    }
 
-    // roaster message found, go get it, validate and update temp
-    if(roaster.msgAvailable()) {
+    // Read and validate incoming temperature frames from the roaster
+    if (roaster.msgAvailable()) {
         uint8_t msg[7];
         roaster.getMessage(msg);
 
@@ -115,17 +133,19 @@ void loop() {
     // acquire new reading from CT sensor if there is one
     CT1780sensor.update();
     #endif
-    
-    // process incoming ble commands from HiBean, could be read or write
-    while (!messageQueue.empty()) {
-        String msg = messageQueue.front(); //grab the first one
-        messageQueue.pop(); //remove it from the queue
-        parseAndExecuteCommands(msg);  // process the command it
+
+    // Process incoming BLE commands from HiBean
+    char msg[COMMAND_LENGTH];
+    while (xQueueReceive(commandQueue, msg, 0) == pdTRUE) {
+        parseAndExecuteCommands(String(msg));
     }
 
-    // Ensure PID or manual heat control is handled
+    // Update PID or manual heat target (non-blocking; updates sendBuffer only)
     handlePIDControl();
     
-    // update the led so user knows we're running
+    // Update status LED
     handleLED();
+
+    // Yield CPU time slice to FreeRTOS scheduler
+    vTaskDelay(pdMS_TO_TICKS(1));
 }

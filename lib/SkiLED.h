@@ -61,5 +61,4 @@ void handleLED() {
       LED_LAST_ON_MS = t_now;
     }
   }
-  return;
 }
