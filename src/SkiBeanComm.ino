@@ -68,7 +68,8 @@ void setup() {
     ESP_LOGI("setup", "Starting HiBean ESP32 BLE Roaster Control (v3.6 Fixed).");
     delay(1000);
 
-    rgbLedWrite(RGB_BUILTIN, 0, 0, 0); // allocate rgbLED rmt channel before we ask for one
+    // Allocate rgbLED rmt channel before we ask for one
+    rgbLedWrite(RGB_BUILTIN, 0, 0, 0); 
 
     // Reset TX pin and initialize RMT hardware transmitter
     gpio_reset_pin((gpio_num_t)TX_PIN);
