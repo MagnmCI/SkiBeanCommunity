@@ -219,16 +219,16 @@ void sendRoasterMessageContinuous() {
 
     if (rmt_transmit(tx_channel, copy_encoder, tx_symbols,
                      idx * sizeof(rmt_symbol_word_t), &tx_conf) == ESP_OK) {
-        rmt_tx_wait_all_done(tx_channel, 200); // Wait for the ~90ms frame transmission to complete
+        rmt_tx_wait_all_done(tx_channel, 100); // Wait for the ~90ms frame transmission to complete
     }
 }
 
-// Dedicated Core 0 background TX task: eliminates inter-packet gaps (~20ms interval)
+// Dedicated Core 0 background TX task: eliminates inter-packet gaps (~2ms interval)
 void roasterTxTask(void *pvParameters) {
     vTaskDelay(pdMS_TO_TICKS(1000)); // Initial delay for power rail stabilization
     for (;;) {
         sendRoasterMessageContinuous();
-        vTaskDelay(pdMS_TO_TICKS(20));   // Keep gap minimal (~20ms) to prevent TRIAC/PWM starvation
+        vTaskDelay(pdMS_TO_TICKS(2));   // Keep gap minimal (~2ms) to prevent TRIAC/PWM starvation
     }
 }
 

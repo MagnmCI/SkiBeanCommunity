@@ -77,8 +77,9 @@ void setup() {
     // Start interrupt-driven temperature pulse parser on RX_PIN
     roaster.begin(RX_PIN);
 
-    // Launch dedicated continuous TX background task on Core 0 (priority 5)
-    xTaskCreatePinnedToCore(roasterTxTask, "RoasterTX", 4096, NULL, 5, NULL, 0);
+    // Launch dedicated continuous TX background task
+    xTaskCreate(roasterTxTask, "RoasterTX", 4096, NULL, 5, NULL);
+    ESP_LOGI("RMT", "Running on core %d", xPortGetCoreID());
 
     // Setup our commandQueue
     commandQueue = xQueueCreate(
