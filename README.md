@@ -1,28 +1,54 @@
 # HiBean ESP32 BLE Roaster Control for Skywalker v1
 
-## Important!!!
-New shipments of the Skywalker v1 roaster may contain a new motherboard (aka v3.6), and as such the pulsePin() TX communication with these new roasters was failing.  
+## What's new?
+New shipments of the Skywalker v1 roaster may contain a new motherboard (aka v3.6), and as such the pulsePin() TX communication with these new roasters was failing.
 
-With the kind help of [@matelbear](https://github.com/matelbear) the v1.3.0+ codebase now implements RMT for sending commands to the roaster with improved timings that are compatible with both new and old motherboards.
+With the kind help of [@matelbear](https://github.com/matelbear) the v1.3.0+ codebase now implements RMT for sending commands to the roaster with improved timings that are compatible with *both* new and old motherboards.
 
-## What is this all about?
-The [HiBean](https://www.hibean.fun/en/) roasting team generously provides support for a "Community" version of the SkyWalker roaster controller, which is implemented in Arduino on esp32.  This community version is open-source (GPLv3) and is freely available to fork and modify, or to use the pre-compiled binary versions which are provided with each [release](https://github.com/MagnmCI/SkiBeanCommunity/releases).
+## What is this Community Edition firmware for?
 
-Using the binaries hosted here under "Releases", you "flash" firmware binaries onto compatible esp32-based control boards which you then connect to your roaster.  When connected, this firmware then enables 2-way communication (over BLE) between the HiBean roasting software and the Skywalker Roaster.
+The [HiBean](https://www.hibean.fun/en/) roasting team generously provides support for a "Community" version of the SkyWalker roaster controller, which is implemented in Arduino-style C++ code on various esp32 boards.
 
-Since this is open-source, if you are so inclined, you can clone this repository to your local development environment and build and flash your own biaries as you see fit.
+This code implements the Community Edition (Skywalker Comm) roaster controller for ESP32 series boards, and has been tested with Waveshare ESP32-S3-Zero and Espressif ESP32C6-devkitC, both connected to a Skywalker v1 roaster, and now both the prior V1 motherboard and the newer "v3.6" style motherboards.
 
-Hat-tip to jmoore52, mrnoone5313 and Nirecue and their great work at [Skywalker Roaster Labs](https://github.com/jmoore52/SkywalkerRoaster).  It is their work that inspried this version.  If you want to get involved, join the [HiBean discord server](https://discord.gg/pEM8MkY9).
+This is NOT for v2 Skywalker.
 
-## About this codebase
-This code implements the Community Edition (Skywalker Comm) roaster controller for ESP32 series boards, and has been tested with Waveshare ESP32-S3-Zero and Espressif ESP32C6-devkitC, both connected to a Skywalker v1 roaster.  This is NOT for v2 Skywalker.
+Using the binaries hosted here under ["Releases"](https://github.com/MagnmCI/SkiBeanCommunity/releases), you ["flash"](https://web.esphome.io/) firmware binaries onto compatible esp32-based control boards which you then connect to your roaster.  When connected, this firmware then enables 2-way communication (over BLE) between the HiBean roasting software and the Skywalker Roaster.
 
-## Available binaries (.bin)
-With every milestone featureset that's felt to be release-worthy, a release is generated and pre-compiled binaries are automatically generated for the supported esp32 platforms.
+Being open-source, if you are so inclined, you can clone this repository to your local development environment and build and flash your own binaries as you see fit.
 
-Use these .bin's with your favorite [esp32 flash tool](https://web.esphome.io/), and go.  After the flash, the on-board LED should alternate red/blue until it pairs with a BLE client such as Hibean.  If you need to re-flash an existing S3-Zero, hold down the BOOT button as you unplug and re-plug the device into USB - that will bring it up in DFU mode wherein it's ready to take a new flash.
+This community version is open-source (GPLv3) and is freely available to fork and modify, or to use the pre-compiled binary versions which are provided with each release.
 
-Please read the platformio.ini file for any board specific details when choosing a binary as the pin assignments and connection details are specific to each board.  Using a binary that is not exactly for the specific esp32 package you have is not advised, and bug reports will be viewed dimly in that respect.  If your particular board or package is missing, open a github issue with the specific details of your board.
+If you want to get involved, join the [HiBean discord server](https://discord.gg/pEM8MkY9).
+
+## Available binaries (.bin's)
+
+With every milestone featureset that's felt to be release-worthy, a [release](https://github.com/MagnmCI/SkiBeanCommunity/releases) is generated and pre-compiled binaries are automatically generated for the supported esp32 platforms.
+
+Use these .bin's with your favorite [esp32 flash tool](https://web.esphome.io/), connect your ESP32 board to your roaster, open HiBean and add the roaster, and start roasting.
+
+After the flash, the on-board LED should alternate red/blue until it pairs with a BLE client such as Hibean.  If you need to re-flash an existing single-USB port board package, you will need hold down the BOOT button as you unplug and re-plug the device into USB - that will bring it up in DFU mode wherein it's ready to take a new flash.
+
+Please read the platformio.ini file for any board specific details when choosing a binary as the pin assignments and connection details are specific to each board.  Using a binary that is not *exactly* for the specific ESP32 package you have is not advised, and bug reports will be viewed dimly in that respect.
+
+If your *specific* ESP32 board package does not appear to have a .bin compiled for it, you may open an issue here to request a bin for it.  But in doing so, you agree to provide at least two things:
+
+1) You must provide the *exact* board package you have, preferrably a link to the specs page where you bought it from.  The USB pins utilized as well as some of the board-level capabilities are specific to the exact package that the manufacuturer has provided - ESP32 is just the processor and isn't enough information to add a bin.
+
+2) You must agree to *test* the binary generated as the authors don't have access to every ESP32 board produced.  By testing it means you load the binary onto your package, connect it, and go through the basic functions (drum on/off, fan on/off, cool on/off, heater on/off), observe and confirm the on-board LED behavior and preferrably run an entire roast to ensure that it works under load.
+
+Even with this, not all possible board packages are known to the developement environment this project uses, so no guarantees.
+
+## About USB Cables
+Unless otherwise noted in the platformio.ini file, all binaries here are built to utilize the board-package's on-board USB connector to commuincate with the roaster.  No soldering or break-out boards are required.
+
+On devkit modules which have 2 USB-style connectors, the one used for roaster communication is usually marked "USB" and the other is marked "UART" - here you should also use the one marked USB.  (The UART one is useful for serial debugging while at the same time running the roaster.)
+
+But why does cable quality matter?
+
+If you have bought any cheap rechargable or USB powered device (ie. a security camera), it may have come with a *power-only* USB cable.  To save money, only the 2 wires for power are built into the cable to provide power, but the other 2 wires for data are left out.  You can usually tell because the cable itself is much thinner (half as much) as a standard USB cable.  If it's flat, even more reason to be suspcicous.  "But it works fine with my phone!!", you say - to charge it, sure.  But for data we need all 4 wires to communicate with the roaster and simply plugging the phone in and seeing the lightning bolt does not mean that it is a *data-quality* cable.
+
+When selecting a cable to connect your ESP32, please ensure you are using a known good quality, tested, USB cable.  If you grabbed one randomly from a drawer, and it doesn't work, inspect it and maybe try another before opening an issue.
 
 ## IDE / Build Notes
 This repository enables development with PlatformIO-style IDE extensions to VSCode. However, you must specifically utilize the ['pioarduino'](https://github.com/pioarduino) fork of PlatformIO since it has the most current board definitions for Arduino based development.
@@ -35,7 +61,7 @@ Within pioarduino, "Open" an existing project and select the 'platform.ini' file
 
 This codebase tries as much as possible to follow the TC4 commands that many roasting tools packages use.  However the commands in this implemenation have only been tested with HiBean.
 
-## **Control Commands & Behavior**
+## Control Commands & Behavior (FYI only)
 HiBean and this roaster control software loosely implement [TC4 commands](https://github.com/greencardigan/TC4-shield/blob/master/applications/Artisan/aArtisan/trunk/src/aArtisan/commands.txt) for the majority of roaster functions, and are enumerated below.
 
 
@@ -67,6 +93,9 @@ HiBean and this roaster control software loosely implement [TC4 commands](https:
 | `READ`          | Retrieves current temperature, set temperature, heater, and vent power. |
 
 ## **Usage Example**
+
+These commands can be issued manually via the HiBean developer terminal.  If you don't know what that is, please don't use these or it.
+
 - Enable PID control:
   ```
   PID;ON
