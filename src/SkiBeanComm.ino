@@ -36,7 +36,7 @@ CT1780Async CT1780sensor(CT1780_PIN);
 // -----------------------------------------------------------------------------
 // Current Sketch and Release Version (for BLE device info)
 // -----------------------------------------------------------------------------
-#define FW_VERSION "v1.3.0"
+#define FW_VERSION "v1.3.0-ET"
 String firmWareVersion = String(FW_VERSION);
 String sketchName = String(__FILE__).substring(String(__FILE__).lastIndexOf('/')+1);
 
