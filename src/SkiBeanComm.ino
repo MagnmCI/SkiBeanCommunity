@@ -35,7 +35,7 @@
 // ET measurement via CT1780
 #ifdef ET_PIN_CT1780
 #include "features/et/CT1780Async.h"
-CT1780Async CT1780sensor(ET_PIN_CT1780);
+CT1780Async et_sensor(ET_PIN_CT1780);
 #endif
 
 // PWM motor control
@@ -146,7 +146,7 @@ void loop() {
 
     #ifdef ET_PIN_CT1780
     // acquire new reading from CT sensor if there is one
-    CT1780sensor.update();
+    et_sensor.update();
     #endif
 
     // Process incoming BLE commands from HiBean
