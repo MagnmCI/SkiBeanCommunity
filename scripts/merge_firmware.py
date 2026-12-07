@@ -4,7 +4,7 @@ import os
 board = env.BoardConfig()
 
 BUILD_DIR = env.subst("$BUILD_DIR")
-PROGNAME = env.subst("${PROGNAME}")
+PROGNAME = env.subst("$PIOENV")
 
 MERGED_BIN = os.path.join(BUILD_DIR, f"{PROGNAME}_merged.bin")
 

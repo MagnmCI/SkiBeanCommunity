@@ -15,8 +15,8 @@
 
 #include <NimBLEDevice.h>
 #include <string>   // for std::string
-#include "SkiPIDConfig.h"
-#include "SkiCMD.h"
+#include "core/PIDConfig.h"
+#include "facilities/cmd/cmd.h"
 
 // -----------------------------------------------------------------------------
 // NimBLE UUIDs for Hibean roaster Control writes and notifies
@@ -41,7 +41,6 @@ NimBLECharacteristic* pTxCharacteristic = nullptr;
 
 bool deviceConnected = false;
 extern String firmWareVersion;
-extern String sketchName;
 extern QueueHandle_t commandQueue;
 constexpr size_t COMMAND_LENGTH = 64;
 constexpr size_t COMMAND_QUEUE_SIZE = 20;
@@ -248,10 +247,10 @@ void extern initBLE() {
     NimBLEService* devInfoService = pServer->createService("180A");
     NimBLECharacteristic* boardCharacteristic = devInfoService->createCharacteristic("2A29", NIMBLE_PROPERTY::READ);
       boardCharacteristic->setValue(ARDUINO_BOARD);
-    NimBLECharacteristic* sketchNameCharacteristic = devInfoService->createCharacteristic("2A28", NIMBLE_PROPERTY::READ);
-      sketchNameCharacteristic->setValue(sketchName);
+    NimBLECharacteristic* envNameCharacteristic = devInfoService->createCharacteristic("2A28", NIMBLE_PROPERTY::READ);
+      envNameCharacteristic->setValue(String(PIO_ENV_NAME));
     NimBLECharacteristic* firmwareCharacteristic = devInfoService->createCharacteristic("2A26", NIMBLE_PROPERTY::READ);
-      firmwareCharacteristic->setValue(sketchName + " " + firmWareVersion);
+      firmwareCharacteristic->setValue(String(PIO_ENV_NAME) + " " + firmWareVersion);
 
     NimBLEAdvertising* pAdvertising = pServer->getAdvertising();
     pAdvertising->setName(NimBLEDeviceName);

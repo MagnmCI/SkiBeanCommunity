@@ -19,7 +19,7 @@
 
 extern char CorF;
 
-class SkyRoasterParser {
+class RX_Parser {
 public:
 
     void begin(uint8_t pin);
@@ -68,24 +68,24 @@ private:
     volatile uint8_t messageBuf[MSG_BYTES];
     volatile bool newMessage = false;
 
-    static SkyRoasterParser *instance;
+    static RX_Parser *instance;
 };
 
-SkyRoasterParser* SkyRoasterParser::instance = nullptr;
+RX_Parser* RX_Parser::instance = nullptr;
 
-void SkyRoasterParser::begin(uint8_t pin) {
+void RX_Parser::begin(uint8_t pin) {
     instance = this;
     rxState = IDLE;
     this->pin = pin;
     pinMode(pin, INPUT_PULLUP);
-    attachInterrupt(digitalPinToInterrupt(pin), SkyRoasterParser::edgeISR, CHANGE);
+    attachInterrupt(digitalPinToInterrupt(pin), RX_Parser::edgeISR, CHANGE);
 }
 
-bool SkyRoasterParser::msgAvailable() {
+bool RX_Parser::msgAvailable() {
     return newMessage;
 }
 
-void SkyRoasterParser::getMessage(uint8_t *dest) {
+void RX_Parser::getMessage(uint8_t *dest) {
     noInterrupts();
     for (uint8_t i = 0; i < MSG_BYTES; i++) dest[i] = messageBuf[i];
     newMessage = false;
@@ -99,13 +99,13 @@ void SkyRoasterParser::getMessage(uint8_t *dest) {
     }
 }
 
-bool SkyRoasterParser::validate(const uint8_t *buf) {
+bool RX_Parser::validate(const uint8_t *buf) {
     uint8_t sum = 0;
     for (uint8_t i = 0; i < MSG_BYTES - 1; i++) sum += buf[i];
     return (sum == buf[MSG_BYTES - 1]);
 }
 
-double SkyRoasterParser::getTemperature(uint8_t *buf) {
+double RX_Parser::getTemperature(uint8_t *buf) {
     // Combine the first 4 bytes into a 16-bit integer (Little Endian)
     uint16_t rawTempX = ((buf[0] << 8) + buf[1]);
     uint16_t rawTempY = ((buf[2] << 8) + buf[3]);
@@ -127,12 +127,12 @@ double SkyRoasterParser::getTemperature(uint8_t *buf) {
 }
 
 // --- Static ISR trampoline ---
-void IRAM_ATTR SkyRoasterParser::edgeISR() {
+void IRAM_ATTR RX_Parser::edgeISR() {
     if (instance) instance->handleEdge();
 }
 
 // --- Edge handler ---
-void SkyRoasterParser::handleEdge() {
+void RX_Parser::handleEdge() {
     unsigned long now = micros();
     bool pinIsLow = (digitalRead(this->pin) == LOW);
 

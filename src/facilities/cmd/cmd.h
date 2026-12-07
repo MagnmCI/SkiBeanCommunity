@@ -18,7 +18,7 @@
 // -----------------------------------------------------------------------------
 #pragma once
 #include "PID_v1.h"
-#include "SkiPIDConfig.h"
+#include "core/PIDConfig.h"
 
 // ESP-IDF RMT hardware driver and FreeRTOS task support
 #include "driver/rmt_tx.h"
@@ -36,6 +36,14 @@ extern PIDConfig myPIDConfig;
 extern double pInput, pOutput, pSetpoint;
 extern int manualHeatLevel;
 void notifyNimBLEClient(const String& message);
+
+// -----------------------------------------------------------------------------
+// Pull in PWM if we have it
+// -----------------------------------------------------------------------------
+#ifdef PWM_ENA_PIN
+#include "features/pwm/drum_motor.h" 
+extern DrumMotor drumMotor;
+#endif
 
 // -----------------------------------------------------------------------------
 // Timing Constants (Skywalker v3.6 standard hardware pulse timings)
@@ -123,6 +131,10 @@ void shutdown() {
     }
     sendBuffer[FILTER_BYTE] = 0; // Byte 1 must be 0x00 during standby/shutdown on v3.6
     setControlChecksum();
+
+    #ifdef PWM_ENA_PIN
+    drumMotor.stop();
+    #endif
 }
 
 void setControlChecksum() {
@@ -283,6 +295,11 @@ void handleDRUM(uint8_t value) {
     } else {
         setValue(&sendBuffer[DRUM_BYTE], 0);
     }
+
+    #ifdef PWM_ENA_PIN
+    drumMotor.setSpeed(value);
+    #endif
+
     lastEventTime = micros();
 }
 

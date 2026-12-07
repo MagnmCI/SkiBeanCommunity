@@ -22,18 +22,32 @@
 #include <PID_v1.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
-#include "../lib/SkiBLE.h"
-#include "../lib/SkiLED.h"
-#include "../lib/SkiCMD.h"
-#include "../lib/SkiPIDConfig.h"
-#include "../lib/SkiParser.h"
+#include "facilities/ble/ble.h"
+#include "facilities/led/led.h"
+#include "facilities/cmd/cmd.h"
+#include "facilities/rx_parser/rx_parser.h"
+#include "core/PIDConfig.h"
+
+//-------------------------------------------------------------
+// Setup optional features depending on environment build flags
+//-------------------------------------------------------------
+
+// ET measurement via CT1780
+#ifdef ET_PIN_CT1780
+#include "features/et/CT1780Async.h"
+CT1780Async CT1780sensor(ET_PIN_CT1780);
+#endif
+
+// PWM motor control
+#ifdef PWM_ENA_PIN
+#include "features/pwm/drum_motor.h"
+DrumMotor drumMotor(PWM_ENA_PIN, PWM_IN1_PIN, PWM_IN2_PIN);
+#endif
 
 // -----------------------------------------------------------------------------
 // Current Sketch and Release Version (for BLE device info)
 // -----------------------------------------------------------------------------
-#define FW_VERSION "v1.3.0"
-String firmWareVersion = String(FW_VERSION);
-String sketchName = String(__FILE__).substring(String(__FILE__).lastIndexOf('/')+1);
+String firmWareVersion = String("v1.3.1");
 
 // -----------------------------------------------------------------------------
 // Global Bean Temperature Variable
@@ -44,7 +58,7 @@ char CorF = 'C';            // default units
 // -----------------------------------------------------------------------------
 // Instantiate Parser for read messages from roaster
 // -----------------------------------------------------------------------------
-SkyRoasterParser roaster;
+RX_Parser rx_parser;
 
 // -----------------------------------------------------------------------------
 // Track BLE writes from HiBean
@@ -76,7 +90,7 @@ void setup() {
     setupRMT_TX();
 
     // Start interrupt-driven temperature pulse parser on RX_PIN
-    roaster.begin(RX_PIN);
+    rx_parser.begin(RX_PIN);
 
     // Launch dedicated continuous TX background task
     xTaskCreate(roasterTxTask, "RoasterTX", 4096, NULL, 5, NULL);
@@ -103,6 +117,12 @@ void setup() {
     manualHeatLevel = 0;
     handleHEAT(manualHeatLevel);
 
+    #ifdef PWM_ENA_PIN
+    if (!drumMotor.begin()) {
+        ESP_LOGE("DrumMotor", "Failed to initialize drum motor");
+    }
+    #endif
+
     shutdown();
 }
 
@@ -113,16 +133,21 @@ void loop() {
     }
 
     // Read and validate incoming temperature frames from the roaster
-    if (roaster.msgAvailable()) {
+    if (rx_parser.msgAvailable()) {
         uint8_t msg[7];
-        roaster.getMessage(msg);
+        rx_parser.getMessage(msg);
 
-        if(roaster.validate(msg)) {
-            temp = roaster.getTemperature(msg);
+        if(rx_parser.validate(msg)) {
+            temp = rx_parser.getTemperature(msg);
         } else {
             ESP_LOGV("loop", "Checksum failed!");
         }
     }
+
+    #ifdef ET_PIN_CT1780
+    // acquire new reading from CT sensor if there is one
+    CT1780sensor.update();
+    #endif
 
     // Process incoming BLE commands from HiBean
     char msg[COMMAND_LENGTH];
