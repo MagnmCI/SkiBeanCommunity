@@ -31,7 +31,6 @@
 //-------------------------------------------------------------
 // Setup optional features depending on environment build flags
 //-------------------------------------------------------------
-
 // ET measurement via CT1780
 #ifdef ET_PIN_CT1780
 #include "features/et/CT1780Async.h"
